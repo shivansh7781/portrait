@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>I Love You 7,000 Times — Text Portrait</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #050505;
+    color: #f4f4f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 14px 40px;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  header h1 {
+    font-size: 1.4rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  header p {
+    font-size: 0.85rem;
+    color: #a1a1aa;
+    margin-top: 4px;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    max-width: 820px;
+    margin-bottom: 14px;
+  }
+  .btn {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: #fff;
+    padding: 9px 15px;
+    border-radius: 10px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s;
+    user-select: none;
+  }
+  .btn:hover { background: rgba(255,255,255,0.16); }
+  .btn.primary {
+    background: #fff;
+    color: #050505;
+    font-weight: 600;
+  }
+  .btn.primary:hover { background: #e4e4e7; }
+
+  .sliders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 14px;
+    font-size: 0.78rem;
+    color: #a1a1aa;
+  }
+  .sliders label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .sliders input[type="range"] {
+    width: 100px;
+    accent-color: #fff;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    max-width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: #000;
+    cursor: crosshair;
+  }
+  canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  .ripple {
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.9);
+    pointer-events: none;
+    transform: translate(-50%, -50%) scale(0);
+    animation: rippleAnim 0.65s ease-out forwards;
+  }
+  @keyframes rippleAnim {
+    to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
+  }
+  .popup {
+    position: absolute;
+    background: rgba(15,15,18,0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 12px;
+    padding: 10px 14px;
+    pointer-events: none;
+    transform: translate(-50%, -115%);
+    min-width: 160px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 10;
+  }
+  .popup.show { opacity: 1; }
+  .popup .phrase { font-size: 1.05rem; font-weight: 700; color: #fff; }
+  .popup .meta { font-size: 0.72rem; color: #d4d4d8; margin-top: 2px; }
+  .status {
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: #a1a1aa;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>I Love You 7,000 Times</h1>
+  <p>Tap or click anywhere on the portrait to hear "I love you" in a different language.</p>
+</header>
+
+<div class="controls">
+  <button class="btn primary" id="soundBtn">Sound: On</button>
+  <button class="btn" id="downloadBtn">Download PNG</button>
+</div>
+
+<div class="sliders">
+  <label>Density
+    <input type="range" id="density" min="4" max="10" value="6" />
+  </label>
+  <label>Contrast
+    <input type="range" id="contrast" min="1" max="2.6" step="0.1" value="1.6" />
+  </label>
+  <label>Photo Clarity
+    <input type="range" id="underlay" min="0" max="0.45" step="0.05" value="0.18" />
+  </label>
+</div>
+
+<div class="canvas-wrap" id="wrap">
+  <canvas id="canvas" width="760" height="760"></canvas>
+  <div class="popup" id="popup">
+    <div class="phrase" id="popupPhrase"></div>
+    <div class="meta" id="popupMeta"></div>
+  </div>
+</div>
+
+<div class="status" id="status">Tap anywhere on the portrait to reveal a language.</div>
+
+<script>
+const phrases = [
+  { t: "I love you", l: "English", p: "eye luv yoo", c: "en-US" },
+  { t: "Te amo", l: "Spanish", p: "teh ah-moh", c: "es-ES" },
+  { t: "Je t'aime", l: "French", p: "zhuh tem", c: "fr-FR" },
+  { t: "Ich liebe dich", l: "German", p: "ikh lee-buh dikh", c: "de-DE" },
+  { t: "Ti amo", l: "Italian", p: "tee ah-moh", c: "it-IT" },
+  { t: "Eu te amo", l: "Portuguese", p: "eh-oo teh ah-moh", c: "pt-BR" },
+  { t: "Ik hou van jou", l: "Dutch", p: "ik how vahn yow", c: "nl-NL" },
+  { t: "Jag älskar dig", l: "Swedish", p: "yah el-skar day", c: "sv-SE" },
+  { t: "Jeg elsker deg", l: "Norwegian", p: "yay el-sker day", c: "nb-NO" },
+  { t: "Jeg elsker dig", l: "Danish", p: "yai el-sker dai", c: "da-DK" },
+  { t: "Rakastan sinua", l: "Finnish", p: "rah-kahs-tahn see-noo-ah", c: "fi-FI" },
+  { t: "Kocham cię", l: "Polish", p: "koh-hahm cheh", c: "pl-PL" },
+  { t: "Miluji tě", l: "Czech", p: "mee-loo-yee tyeh", c: "cs-CZ" },
+  { t: "Ľúbim ťa", l: "Slovak", p: "lyoo-beem tya", c: "sk-SK" },
+  { t: "Szeretlek", l: "Hungarian", p: "seh-ret-lek", c: "hu-HU" },
+  { t: "Te iubesc", l: "Romanian", p: "teh yoo-besk", c: "ro-RO" },
+  { t: "Σ' αγαπώ", l: "Greek", p: "sah-gah-poh", c: "el-GR" },
+  { t: "Я тебя люблю", l: "Russian", p: "ya te-bya lyub-lyu", c: "ru-RU" },
+  { t: "Я тебе кохаю", l: "Ukrainian", p: "ya teh-beh koh-khah-yoo", c: "uk-UA" },
+  { t: "Seni seviyorum", l: "Turkish", p: "seh-nee seh-vee-yoh-room", c: "tr-TR" },
+  { t: "أنا أحبك", l: "Arabic", p: "ana uhibbuka", c: "ar-SA" },
+  { t: "אני אוהב אותך", l: "Hebrew", p: "ani ohev otkha", c: "he-IL" },
+  { t: "دوستت دارم", l: "Persian", p: "doos-tet dah-ram", c: "fa-IR" },
+  { t: "मैं तुमसे प्यार करता हूँ", l: "Hindi", p: "main tumse pyaar karta hoon", c: "hi-IN" },
+  { t: "আমি তোমায় ভালোবাসি", l: "Bengali", p: "ami tomay bhalobashi", c: "bn-IN" },
+  { t: "میں تم سے پیار کرتا ہوں", l: "Urdu", p: "main tumse pyaar karta hoon", c: "ur-PK" },
+  { t: "मैं तुला प्रेम करतो", l: "Marathi", p: "mi tujhyavar prem karto", c: "mr-IN" },
+  { t: "હું તને પ્રેમ કરું છું", l: "Gujarati", p: "hu tane prem karu chu", c: "gu-IN" },
+  { t: "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", l: "Punjabi", p: "main tainu pyaar karda haan", c: "pa-IN" },
+  { t: "நான் உன்னை காதலிக்கிறேன்", l: "Tamil", p: "naan unnai kaadhalikkiren", c: "ta-IN" },
+  { t: "నేను నిన్ను ప్రేమిస్తున్నాను", l: "Telugu", p: "nenu ninnu premistunnanu", c: "te-IN" },
+  { t: "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", l: "Kannada", p: "naanu ninnannu preetisuttene", c: "kn-IN" },
+  { t: "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", l: "Malayalam", p: "njaan ninne snehikkunnu", c: "ml-IN" },
+  { t: "愛してる", l: "Japanese", p: "aishiteru", c: "ja-JP" },
+  { t: "사랑해", l: "Korean", p: "saranghae", c: "ko-KR" },
+  { t: "我爱你", l: "Mandarin", p: "wǒ ài nǐ", c: "zh-CN" },
+  { t: "我愛你", l: "Cantonese", p: "ngo oi nei", c: "zh-HK" },
+  { t: "Anh yêu em", l: "Vietnamese", p: "ahn yoo em", c: "vi-VN" },
+  { t: "ฉันรักคุณ", l: "Thai", p: "chan rak khun", c: "th-TH" },
+  { t: "Aku cinta kamu", l: "Indonesian", p: "ah-koo chin-tah kah-moo", c: "id-ID" },
+  { t: "Saya sayang awak", l: "Malay", p: "sah-yah sah-yahng ah-wahk", c: "ms-MY" },
+  { t: "Mahal kita", l: "Tagalog", p: "mah-hahl kee-tah", c: "tl-PH" },
+  { t: "Nakupenda", l: "Swahili", p: "nah-koo-pehn-dah", c: "sw-KE" },
+  { t: "Ek het jou lief", l: "Afrikaans", p: "ek het yo leef", c: "af-ZA" },
+  { t: "Ngiyakuthanda", l: "Zulu", p: "ngee-yah-koo-tahn-dah", c: "zu-ZA" },
+  { t: "T'estimo", l: "Catalan", p: "tes-tee-moh", c: "ca-ES" },
+  { t: "Volim te", l: "Croatian", p: "voh-leem teh", c: "hr-HR" },
+  { t: "Обичам те", l: "Bulgarian", p: "oh-bee-cham teh", c: "bg-BG" },
+  { t: "Ma armastan sind", l: "Estonian", p: "mah ahr-mahs-tahn sind", c: "et-EE" },
+  { t: "Aš tave myliu", l: "Lithuanian", p: "ash tah-veh mee-lyoo", c: "lt-LT" },
+  { t: "Es tevi mīlu", l: "Latvian", p: "es teh-vee mee-loo", c: "lv-LV" },
+  { t: "Ég elska þig", l: "Icelandic", p: "yeg el-ska thig", c: "is-IS" }
+];
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const wrap = document.getElementById("wrap");
+const popup = document.getElementById("popup");
+const popupPhrase = document.getElementById("popupPhrase");
+const popupMeta = document.getElementById("popupMeta");
+
+let soundOn = true;
+let currentImg = null;
+let lastClickIdx = 0;
+let popupTimer = null;
+
+function renderPortrait() {
+  if (!currentImg) return;
+  const maxW = 900;
+  const natW = currentImg.naturalWidth || currentImg.width;
+  const natH = currentImg.naturalHeight || currentImg.height;
+  const scale = natW > maxW ? maxW / natW : 1;
+  const w = Math.round(natW * scale);
+  const h = Math.round(natH * scale);
+
+  canvas.width = w;
+  canvas.height = h;
+
+  const off = document.createElement("canvas");
+  off.width = w;
+  off.height = h;
+  const octx = off.getContext("2d");
+  octx.drawImage(currentImg, 0, 0, w, h);
+  const pixels = octx.getImageData(0, 0, w, h).data;
+
+  const rowH = parseInt(document.getElementById("density").value, 10);
+  const contrast = parseFloat(document.getElementById("contrast").value);
+  const underlay = parseFloat(document.getElementById("underlay").value);
+
+  ctx.fillStyle = "#050505";
+  ctx.fillRect(0, 0, w, h);
+
+  if (underlay > 0) {
+    ctx.save();
+    ctx.globalAlpha = underlay;
+    ctx.filter = "grayscale(100%) contrast(1.25)";
+    ctx.drawImage(currentImg, 0, 0, w, h);
+    ctx.restore();
+  }
+
+  ctx.font = `bold ${rowH}px "Courier New", monospace`;
+  ctx.textBaseline = "top";
+  const charW = Math.max(4, rowH * 0.65);
+
+  const stream = phrases.map(p => p.t.toUpperCase()).join(" • ") + " • ";
+  let idx = 0;
+
+  for (let y = 0; y < h; y += rowH) {
+    for (let x = 0; x < w; x += charW) {
+      const px = Math.min(w - 1, Math.floor(x));
+      const py = Math.min(h - 1, Math.floor(y));
+      const i = (py * w + px) * 4;
+      let lum = (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
+      lum = Math.min(1, Math.max(0, (lum - 0.5) * contrast + 0.5));
+      if (lum < 0.06) { idx++; continue; }
+
+      const v = Math.round(lum * 255);
+      ctx.fillStyle = `rgba(${v},${v},${v},${0.25 + lum * 0.75})`;
+      ctx.fillText(stream[idx % stream.length], x, y);
+      idx++;
+    }
+  }
+}
+
+document.getElementById("density").addEventListener("input", renderPortrait);
+document.getElementById("contrast").addEventListener("input", renderPortrait);
+document.getElementById("underlay").addEventListener("input", renderPortrait);
+
+document.getElementById("soundBtn").addEventListener("click", e => {
+  soundOn = !soundOn;
+  e.target.textContent = `Sound: ${soundOn ? "On" : "Off"}`;
+  if (!soundOn && "speechSynthesis" in window) speechSynthesis.cancel();
+});
+
+document.getElementById("downloadBtn").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.download = "love-portrait.png";
+  a.href = canvas.toDataURL("image/png");
+  a.click();
+});
+
+canvas.addEventListener("click", e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  const ripple = document.createElement("div");
+  ripple.className = "ripple";
+  ripple.style.left = `${x}px`;
+  ripple.style.top = `${y}px`;
+  ripple.style.width = "90px";
+  ripple.style.height = "90px";
+  wrap.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 650);
+
+  const item = phrases[lastClickIdx % phrases.length];
+  lastClickIdx++;
+
+  popupPhrase.textContent = item.t;
+  popupMeta.textContent = `${item.l} • ${item.p}`;
+  popup.style.left = `${Math.max(85, Math.min(rect.width - 85, x))}px`;
+  popup.style.top = `${Math.max(70, y)}px`;
+  popup.classList.add("show");
+  clearTimeout(popupTimer);
+  popupTimer = setTimeout(() => popup.classList.remove("show"), 2600);
+
+  if (soundOn && "speechSynthesis" in window) {
+    speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(item.t);
+    utter.lang = item.c;
+    utter.rate = 0.9;
+    speechSynthesis.speak(utter);
+  }
+});
+
+// Load your photo from the same folder
+const presetImg = new Image();
+presetImg.onload = () => {
+  currentImg = presetImg;
+  renderPortrait();
+};
+presetImg.src = "photo.jpg";
+</script>
+</body>
+</html>
